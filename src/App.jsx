@@ -10,7 +10,9 @@ function App() {
   const [error, setError] = useState(false);
   const [isRadians, setIsRadians] = useState(true);
   const [isSecondFunc, setIsSecondFunc] = useState(false);
+  const [isHyperbolic, setIsHyperbolic] = useState(false);
   const [memory, setMemory] = useState(0);
+  const [lastAnswer, setLastAnswer] = useState(0);
 
   const inputRef = useRef(null);
 
@@ -58,7 +60,9 @@ function App() {
         // We'll add custom trig functions into the scope instead for safety.
       }
       
-      const scope = {};
+      const scope = {
+        ans: lastAnswer,
+      };
       if (!isRadians) {
             // Override trig functions for degree mode
             scope.sin = (x) => math.sin(math.unit(x, 'deg'));
@@ -92,11 +96,14 @@ function App() {
       const resultStr = formattedRes.toString();
       setHistory(input.replace(/\*/g, '×').replace(/\//g, '÷') + ' =');
       setInput(resultStr);
+      if (typeof res === 'number' && !isNaN(res)) {
+        setLastAnswer(res);
+      }
       setError(false);
-    } catch (_) {
+    } catch {
       setError(true);
     }
-  }, [input, isRadians]);
+  }, [input, isRadians, lastAnswer]);
 
   const handleMemory = useCallback((action) => {
       let currentVal = 0;
@@ -104,7 +111,7 @@ function App() {
           if (input && !error) {
              currentVal = Number(math.evaluate(input.replace(/π/g, 'pi').replace(/×/g, '*').replace(/÷/g, '/')));
           }
-      } catch (_) {
+      } catch {
           // ignore, use 0
       }
 
@@ -154,7 +161,7 @@ function App() {
         const currentVal = math.evaluate(input.replace(/π/g, 'pi').replace(/×/g, '*').replace(/÷/g, '/'));
         setInput((currentVal / 100).toString());
       }
-    } catch (_) {
+    } catch {
       // if it can't be evaluated cleanly, just append /100
       setInput((prev) => prev + '/100');
     }
@@ -167,7 +174,7 @@ function App() {
     }
     
     // Functions that wrap with parenthesis
-    if (['sin(', 'cos(', 'tan(', 'asin(', 'acos(', 'atan(', 'log(', 'ln(', 'sqrt(', 'cbrt(', 'abs(', '(', ')'].includes(func)) {
+    if (['sin(', 'cos(', 'tan(', 'asin(', 'acos(', 'atan(', 'sinh(', 'cosh(', 'tanh(', 'asinh(', 'acosh(', 'atanh(', 'log(', 'log2(', 'ln(', 'sqrt(', 'cbrt(', 'abs(', 'combinations(', 'permutations(', '(', ')'].includes(func)) {
       if (func === 'ln(') {
         setInput((prev) => prev + 'log('); // math.js uses log(x) for natural log, log10(x) for base 10
       } else if (func === 'log(') {
@@ -197,6 +204,14 @@ function App() {
       setInput((prev) => prev + 'e^');
     } else if (func === '1/x') {
       setInput((prev) => prev + '1/'); // Simple reciprocal
+    } else if (func === 'mod') {
+      setInput((prev) => prev + ' mod ');
+    } else if (func === 'EE') {
+      setInput((prev) => prev + 'e');
+    } else if (func === 'ans') {
+      setInput((prev) => prev + 'ans');
+    } else if (func === ',') {
+      setInput((prev) => prev + ',');
     }
   }, [error]);
 
@@ -206,7 +221,7 @@ function App() {
       // though we don't have inputs here.
       const key = e.key;
 
-      if (/[0-9.+*\/()^!-]/.test(key)) {
+      if (/[0-9.+*/()^!-]/.test(key)) {
         e.preventDefault();
         handleInput(key);
       } else if (key === 'Enter' || key === '=') {
@@ -257,6 +272,12 @@ function App() {
             >
                 2nd
             </button>
+            <button 
+                className={`toggle-btn ${isHyperbolic ? 'active' : ''}`}
+                onClick={() => setIsHyperbolic(!isHyperbolic)}
+            >
+                HYP
+            </button>
           </div>
         )}
       </div>
@@ -282,8 +303,9 @@ function App() {
         </div>
       )}
 
-      {isScientific && (
-        <div className="sci-panel">
+      <div className="keypad-layout">
+        {isScientific && (
+          <div className="sci-panel">
           {/* Row 1 */}
           <button className="calc-btn sci-btn" onClick={() => handleScientific(isSecondFunc ? 'x^3' : 'x^2')}>
             {isSecondFunc ? <span>x<sup>3</sup></span> : <span>x<sup>2</sup></span>}
@@ -300,17 +322,49 @@ function App() {
           <button className="calc-btn sci-btn" onClick={() => handleScientific('1/x')}>1/x</button>
           
           {/* Row 2 */}
-          <button className="calc-btn sci-btn" onClick={() => handleScientific(isSecondFunc ? 'asin(' : 'sin(')}>
-            {isSecondFunc ? <span>sin<sup>-1</sup></span> : 'sin'}
+          <button
+            className="calc-btn sci-btn"
+            onClick={() => {
+              const fn = isHyperbolic
+                ? (isSecondFunc ? 'asinh(' : 'sinh(')
+                : (isSecondFunc ? 'asin(' : 'sin(');
+              handleScientific(fn);
+            }}
+          >
+            {isHyperbolic
+              ? (isSecondFunc ? <span>sinh<sup>-1</sup></span> : 'sinh')
+              : (isSecondFunc ? <span>sin<sup>-1</sup></span> : 'sin')}
           </button>
-          <button className="calc-btn sci-btn" onClick={() => handleScientific(isSecondFunc ? 'acos(' : 'cos(')}>
-            {isSecondFunc ? <span>cos<sup>-1</sup></span> : 'cos'}
+          <button
+            className="calc-btn sci-btn"
+            onClick={() => {
+              const fn = isHyperbolic
+                ? (isSecondFunc ? 'acosh(' : 'cosh(')
+                : (isSecondFunc ? 'acos(' : 'cos(');
+              handleScientific(fn);
+            }}
+          >
+            {isHyperbolic
+              ? (isSecondFunc ? <span>cosh<sup>-1</sup></span> : 'cosh')
+              : (isSecondFunc ? <span>cos<sup>-1</sup></span> : 'cos')}
           </button>
-          <button className="calc-btn sci-btn" onClick={() => handleScientific(isSecondFunc ? 'atan(' : 'tan(')}>
-            {isSecondFunc ? <span>tan<sup>-1</sup></span> : 'tan'}
+          <button
+            className="calc-btn sci-btn"
+            onClick={() => {
+              const fn = isHyperbolic
+                ? (isSecondFunc ? 'atanh(' : 'tanh(')
+                : (isSecondFunc ? 'atan(' : 'tan(');
+              handleScientific(fn);
+            }}
+          >
+            {isHyperbolic
+              ? (isSecondFunc ? <span>tanh<sup>-1</sup></span> : 'tanh')
+              : (isSecondFunc ? <span>tan<sup>-1</sup></span> : 'tan')}
           </button>
           <button className="calc-btn sci-btn" onClick={() => handleScientific('ln(')}>ln</button>
-          <button className="calc-btn sci-btn" onClick={() => handleScientific('log(')}>log</button>
+          <button className="calc-btn sci-btn" onClick={() => handleScientific(isSecondFunc ? 'log2(' : 'log(')}>
+            {isSecondFunc ? <span>log<sub>2</sub></span> : 'log'}
+          </button>
 
           {/* Row 3 */}
           <button className="calc-btn sci-btn" onClick={() => handleScientific('(')}>(</button>
@@ -319,14 +373,23 @@ function App() {
           <button className="calc-btn sci-btn" onClick={() => handleScientific('abs(')}>|x|</button>
           <button className="calc-btn sci-btn" onClick={handlePercentage}>%</button>
 
-          {/* Row 4 (Extras that fit nicely) */}
+          {/* Row 4 */}
           <button className="calc-btn sci-btn" onClick={() => handleScientific('pi')}>π</button>
           <button className="calc-btn sci-btn" onClick={() => handleScientific('e')}>e</button>
+          <button className="calc-btn sci-btn" onClick={() => handleScientific('EE')}>EE</button>
+          <button className="calc-btn sci-btn" onClick={() => handleScientific('mod')}>mod</button>
+          <button className="calc-btn sci-btn" onClick={() => handleScientific('ans')}>Ans</button>
+
+          {/* Row 5 */}
+          <button className="calc-btn sci-btn" onClick={() => handleScientific(isSecondFunc ? 'permutations(' : 'combinations(')}>
+            {isSecondFunc ? 'nPr' : 'nCr'}
+          </button>
+          <button className="calc-btn sci-btn" onClick={() => handleScientific(',')}>,</button>
           <button className="calc-btn sci-btn" style={{ gridColumn: 'span 3' }} onClick={() => handleInput(math.random().toFixed(6))}>rand</button>
         </div>
-      )}
+        )}
 
-      <div className="calc-buttons">
+        <div className="calc-buttons">
         <button className="calc-btn clear" onClick={clear}>AC</button>
         <button className="calc-btn function" onClick={deleteLast}>
           <Delete size={24} />
@@ -352,6 +415,7 @@ function App() {
         <button className="calc-btn" onClick={handleSignToggle}>+/-</button>
         <button className="calc-btn" onClick={() => handleInput('0')}>0</button>
         <button className="calc-btn" onClick={() => handleInput('.')}>.</button>
+        </div>
       </div>
     </div>
   );
